@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bybit Hack — $1.5B Lazarus Group — D3 Visualization</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://unpkg.com/d3-sankey@0.12.3/dist/d3-sankey.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d0d0d;
+      --surface: #141414;
+      --surface2: #1a1a1a;
+      --border: #2a2a2a;
+      --text: #e0e0e0;
+      --dim: #666;
+      --dim2: #888;
+      --red: #f44336;
+      --red-dim: #7f1d1d;
+      --orange: #ff9800;
+      --orange-dim: #92400e;
+      --green: #4caf50;
+      --green-dim: #166534;
+      --blue: #2196f3;
+      --yellow: #ffc107;
+      --accent: #7c3aed;
+      --accent-dim: #3b0764;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+      min-height: 100vh;
+    }
+
+    /* ─── HEADER STATS BAR ─── */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 32px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hack-badge {
+      background: var(--red);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      padding: 4px 10px;
+      border-radius: 2px;
+    }
+
+    .hack-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 1px;
+    }
+
+    .hack-subtitle {
+      font-size: 12px;
+      color: var(--dim2);
+      letter-spacing: 1px;
+    }
+
+    .status-badge {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      color: var(--yellow);
+      border: 1px solid var(--yellow);
+      padding: 3px 10px;
+      border-radius: 2px;
+      animation: blink 2.5s step-end infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .stats-bar {
+      display: flex;
+      gap: 0;
+    }
+
+    .stat {
+      flex: 1;
+      padding: 16px 24px;
+      border-right: 1px solid var(--border);
+    }
+
+    .stat:last-child { border-right: none; }
+
+    .stat-label {
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--dim);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .stat-value.red   { color: var(--red); }
+    .stat-value.orange { color: var(--orange); }
+    .stat-value.yellow { color: var(--yellow); }
+
+    /* ─── SECTION WRAPPERS ─── */
+    .section {
+      padding: 40px 32px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-title {
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: var(--dim);
+      text-transform: uppercase;
+      margin-bottom: 28px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ─── SANKEY ─── */
+    #sankey-container {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    #sankey-svg {
+      display: block;
+      width: 100%;
+    }
+
+    .node rect {
+      stroke-width: 0;
+      rx: 3;
+    }
+
+    .node text {
+      font-family: 'JetBrains Mono', monospace;
+      fill: var(--text);
+      pointer-events: none;
+    }
+
+    .link {
+      fill: none;
+      stroke-opacity: 0.3;
+      transition: stroke-opacity 0.2s;
+    }
+
+    .link:hover {
+      stroke-opacity: 0.6;
+    }
+
+    /* Pulse animation for attacker nodes */
+    @keyframes pulse-glow {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(244,67,54,0.4)); }
+      50%       { filter: drop-shadow(0 0 14px rgba(244,67,54,0.9)); }
+    }
+
+    .node-attacker rect {
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+
+    /* Flow animation on links */
+    @keyframes dash-flow {
+      from { stroke-dashoffset: 100; }
+      to   { stroke-dashoffset: 0; }
+    }
+
+    /* ─── TIMELINE ─── */
+    .timeline-scroll {
+      overflow-x: auto;
+      padding-bottom: 12px;
+    }
+
+    #timeline-svg {
+      display: block;
+    }
+
+    .timeline-event-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 14px;
+    }
+
+    /* ─── TECHNIQUE CARDS ─── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 20px;
+    }
+
+    .card-icon {
+      font-size: 20px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--orange);
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+
+    .card-body {
+      font-size: 11px;
+      color: var(--dim2);
+      line-height: 1.7;
+    }
+
+    .card-body code {
+      background: #111;
+      color: var(--red);
+      padding: 1px 5px;
+      border-radius: 2px;
+      font-size: 10px;
+    }
+
+    /* ─── ASSET BREAKDOWN ─── */
+    .asset-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .asset-row:last-child { border-bottom: none; }
+
+    .asset-token {
+      width: 60px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .asset-bar-wrap {
+      flex: 1;
+      height: 6px;
+      background: #111;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .asset-bar {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 1s ease;
+    }
+
+    .asset-amount { width: 120px; text-align: right; color: var(--dim2); }
+    .asset-usd    { width: 120px; text-align: right; color: var(--yellow); }
+
+    /* ─── FOOTER ─── */
+    .footer {
+      padding: 32px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    .footer-title {
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: var(--dim);
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .sources-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .source-link {
+      font-size: 11px;
+      color: var(--blue);
+      text-decoration: none;
+      border: 1px solid #1a3a5c;
+      padding: 4px 12px;
+      border-radius: 2px;
+      transition: background 0.15s;
+    }
+
+    .source-link:hover {
+      background: #1a3a5c;
+    }
+
+    .footer-note {
+      margin-top: 20px;
+      font-size: 10px;
+      color: var(--dim);
+      line-height: 1.6;
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* tooltip */
+    #tooltip {
+      position: fixed;
+      background: #111;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 11px;
+      color: var(--text);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+      max-width: 300px;
+      line-height: 1.6;
+      z-index: 100;
+    }
+
+    #tooltip.visible { opacity: 1; }
+    #tooltip .tt-title { font-weight: 700; color: var(--orange); margin-bottom: 4px; }
+    #tooltip .tt-addr  { font-size: 9px; color: var(--dim); word-break: break-all; margin-bottom: 4px; }
+    #tooltip .tt-val   { color: var(--yellow); }
+  </style>
+</head>
+<body>
+
+<div id="tooltip">
+  <div class="tt-title" id="tt-title"></div>
+  <div class="tt-addr"  id="tt-addr"></div>
+  <div class="tt-val"   id="tt-val"></div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     SECTION 1 — HEADER STATS BAR
+     ══════════════════════════════════════════════════════ -->
+<header class="header">
+  <div class="header-top">
+    <span class="hack-badge">INCIDENT REPORT</span>
+    <div>
+      <div class="hack-title">BYBIT HACK</div>
+      <div class="hack-subtitle">Lazarus Group (DPRK) — Largest Crypto Theft in History</div>
+    </div>
+    <span class="status-badge">FUNDS PARTIALLY TRACED</span>
+  </div>
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-label">Amount Stolen</div>
+      <div class="stat-value red" id="counter-amount">$0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Date</div>
+      <div class="stat-value">Feb 21, 2025</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Attribution</div>
+      <div class="stat-value orange">Lazarus Group</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">ETH Stolen</div>
+      <div class="stat-value yellow">401,346 ETH</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Vector</div>
+      <div class="stat-value" style="font-size:13px">Safe Multisig Compromise</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Previous Record</div>
+      <div class="stat-value" style="font-size:13px; color:var(--dim2)">Ronin: $624M</div>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════════════════
+     SECTION 2 — SANKEY FLOW DIAGRAM
+     ══════════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-title">Fund Flow — Sankey Diagram</div>
+  <div id="sankey-container">
+    <svg id="sankey-svg"></svg>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SECTION 3 — STOLEN ASSET BREAKDOWN
+     ══════════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-title">Stolen Asset Breakdown</div>
+  <div id="assets-breakdown">
+    <div class="asset-row">
+      <div class="asset-token">ETH</div>
+      <div class="asset-bar-wrap"><div class="asset-bar" style="background:var(--blue);width:0%" data-w="74"></div></div>
+      <div class="asset-amount">401,346 ETH</div>
+      <div class="asset-usd">$1,110,000,000</div>
+    </div>
+    <div class="asset-row">
+      <div class="asset-token">stETH</div>
+      <div class="asset-bar-wrap"><div class="asset-bar" style="background:var(--accent);width:0%" data-w="17"></div></div>
+      <div class="asset-amount">90,375 stETH</div>
+      <div class="asset-usd">$250,800,000</div>
+    </div>
+    <div class="asset-row">
+      <div class="asset-token">cmETH</div>
+      <div class="asset-bar-wrap"><div class="asset-bar" style="background:var(--orange);width:0%" data-w="3"></div></div>
+      <div class="asset-amount">15,000 cmETH</div>
+      <div class="asset-usd">$44,000,000</div>
+    </div>
+    <div class="asset-row">
+      <div class="asset-token">mETH</div>
+      <div class="asset-bar-wrap"><div class="asset-bar" style="background:var(--green);width:0%" data-w="2"></div></div>
+      <div class="asset-amount">8,000 mETH</div>
+      <div class="asset-usd">$23,500,000</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SECTION 4 — TIMELINE
+     ══════════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-title">Attack Timeline</div>
+  <div class="timeline-scroll">
+    <svg id="timeline-svg"></svg>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SECTION 5 — TECHNIQUE BREAKDOWN
+     ══════════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-title">Attack Technique — Safe Multisig UI Compromise</div>
+  <div class="cards-grid">
+    <div class="card">
+      <div class="card-icon">🎯</div>
+      <div class="card-title">1. RECONNAISSANCE</div>
+      <div class="card-body">
+        Months of preparation. Lazarus Group used fake LinkedIn recruiter personas to target Bybit engineers.
+        Social engineering to gain access to internal systems and monitoring communications before striking.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🐛</div>
+      <div class="card-title">2. FRONTEND COMPROMISE</div>
+      <div class="card-body">
+        Malicious Chrome extension deployed to modify the Safe{Wallet} frontend in real time.
+        Signers saw a legitimate UI — correct address, correct Safe URL — but signed a completely different payload.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon">✍️</div>
+      <div class="card-title">3. BLIND SIGNING</div>
+      <div class="card-body">
+        Signers approved what appeared to be a routine cold→hot wallet transfer.
+        Actual payload: a wallet implementation upgrade containing a hidden <code>sweepERC20()</code> function.
+        Hardware wallets failed to protect against UI-level deception.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon">💥</div>
+      <div class="card-title">4. INSTANT DRAIN</div>
+      <div class="card-body">
+        The moment CEO Ben Zhou signed, Lazarus immediately executed the drain.
+        401,346 ETH swept in a single transaction.
+        Bybit had no time to respond — funds were gone before alerts fired.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🌀</div>
+      <div class="card-title">5. LAUNDERING OPERATION</div>
+      <div class="card-body">
+        Funds split across 40+ wallets within hours.
+        Routed through <code>eXch</code> (centralized mixer), <code>Chainflip</code> (ETH→BTC bridge),
+        <code>Thorchain</code> liquidity, and <code>Railgun</code> privacy protocol.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🔁</div>
+      <div class="card-title">6. KNOWN PLAYBOOK</div>
+      <div class="card-body">
+        Exact same technique previously used against WazirX ($235M), Radiant Capital ($50M+), and DMM Bitcoin ($305M).
+        Five exchanges compromised via identical Safe multisig UI attack vector.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     FOOTER — SOURCES
+     ══════════════════════════════════════════════════════ -->
+<footer class="footer">
+  <div class="footer-title">Sources</div>
+  <div class="sources-list">
+    <a class="source-link" href="https://rekt.news/bybit-rekt/" target="_blank" rel="noopener">Rekt News — Bybit Rekt</a>
+    <a class="source-link" href="https://t.me/investigations/211" target="_blank" rel="noopener">ZachXBT Telegram — First Report</a>
+    <a class="source-link" href="https://www.elliptic.co/blog/lazarus-group-bybit-hack" target="_blank" rel="noopener">Elliptic — Lazarus Attribution</a>
+    <a class="source-link" href="https://metasleuth.io/result/eth/0x47666Fab8bd0Ac7003bce3f5C3585383F09486E2" target="_blank" rel="noopener">Metasleuth — Attacker Wallet</a>
+    <a class="source-link" href="https://intel.arkm.com/explorer/entity/7fb57cc1-fd8e-449f-bd4b-025a5a461e53" target="_blank" rel="noopener">Arkham Intel — Lazarus Entity</a>
+  </div>
+  <div class="footer-note">
+    All wallet addresses and transaction hashes are sourced from on-chain analysis by ZachXBT, Elliptic, SlowMist, and Peckshield.<br>
+    Primary drain tx: <span style="color:var(--dim2)">0xb61413c495fdad6114a7aa863a00b2e3c28945979a10885b12b30316ea9f072c</span>
+  </div>
+</footer>
+
+<script>
+// ─────────────────────────────────────────────────────────
+// COUNTER ANIMATION
+// ─────────────────────────────────────────────────────────
+(function animateCounter() {
+  const target = 1500000000;
+  const el = document.getElementById('counter-amount');
+  const duration = 2000;
+  const start = performance.now();
+  function fmt(n) {
+    if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+    return '$' + Math.round(n).toLocaleString();
+  }
+  function step(now) {
+    const t = Math.min((now - start) / duration, 1);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = fmt(target * eased);
+    if (t < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();
+
+// ─────────────────────────────────────────────────────────
+// ASSET BAR ANIMATION
+// ─────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    document.querySelectorAll('.asset-bar').forEach(bar => {
+      bar.style.width = bar.dataset.w + '%';
+    });
+  }, 300);
+});
+
+// ─────────────────────────────────────────────────────────
+// TOOLTIP HELPERS
+// ─────────────────────────────────────────────────────────
+const tooltip = document.getElementById('tooltip');
+
+function showTooltip(event, title, addr, val) {
+  document.getElementById('tt-title').textContent = title;
+  document.getElementById('tt-addr').textContent  = addr || '';
+  document.getElementById('tt-val').textContent   = val  || '';
+  tooltip.classList.add('visible');
+  moveTooltip(event);
+}
+
+function moveTooltip(event) {
+  let x = event.clientX + 16;
+  let y = event.clientY + 16;
+  if (x + 320 > window.innerWidth)  x = event.clientX - 320;
+  if (y + 100 > window.innerHeight) y = event.clientY - 100;
+  tooltip.style.left = x + 'px';
+  tooltip.style.top  = y + 'px';
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+// ─────────────────────────────────────────────────────────
+// SANKEY DIAGRAM
+// ─────────────────────────────────────────────────────────
+(function buildSankey() {
+  const container = document.getElementById('sankey-container');
+  const W = container.clientWidth || 960;
+  const H = 520;
+  const margin = { top: 20, right: 180, bottom: 20, left: 180 };
+
+  const svg = d3.select('#sankey-svg')
+    .attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('height', H);
+
+  // Define gradient defs
+  const defs = svg.append('defs');
+
+  // Glow filter for attacker nodes
+  const glowFilter = defs.append('filter').attr('id', 'glow-red');
+  glowFilter.append('feGaussianBlur').attr('stdDeviation', '4').attr('result', 'blur');
+  const feMerge = glowFilter.append('feMerge');
+  feMerge.append('feMergeNode').attr('in', 'blur');
+  feMerge.append('feMergeNode').attr('in', 'SourceGraphic');
+
+  // Sankey data — nodes and links
+  // Each link value = USD in millions for readability
+  const nodes = [
+    // Layer 0 — DPRK origin
+    { id: 0,  name: "Lazarus Group",           layer: 0, color: "#f44336", type: "attacker",     addr: "North Korea (DPRK) / TraderTraitor" },
+    // Layer 1 — victim
+    { id: 1,  name: "Bybit Cold Wallet",        layer: 1, color: "#607d8b", type: "victim",       addr: "0x1Db92e2EeBC8E0c075a02BeA49a2935BcD2dFCF4" },
+    // Layer 2 — attacker-controlled intermediate
+    { id: 2,  name: "Attacker Wallet 1",        layer: 2, color: "#e53935", type: "attacker-mid", addr: "0x47666Fab8bd0Ac7003bce3f5C3585383F09486E2" },
+    { id: 3,  name: "Attacker Wallet 2",        layer: 2, color: "#e53935", type: "attacker-mid", addr: "Dispersal — 39 sub-wallets" },
+    { id: 4,  name: "Attacker Wallet 3",        layer: 2, color: "#e53935", type: "attacker-mid", addr: "Dispersal — 9 more sub-wallets" },
+    // Layer 3 — laundering
+    { id: 5,  name: "eXch Mixer",               layer: 3, color: "#ff9800", type: "mixer",        addr: "Centralized ETH mixer" },
+    { id: 6,  name: "Chainflip Bridge",         layer: 3, color: "#ff9800", type: "bridge",       addr: "ETH → BTC cross-chain bridge" },
+    { id: 7,  name: "Thorchain",                layer: 3, color: "#ff9800", type: "bridge",       addr: "Decentralized cross-chain DEX" },
+    { id: 8,  name: "Railgun",                  layer: 3, color: "#ff9800", type: "mixer",        addr: "Privacy / shielding protocol" },
+    // Layer 4 — destination
+    { id: 9,  name: "BTC Wallets",              layer: 4, color: "#4caf50", type: "destination",  addr: "Converted to Bitcoin via bridges" },
+    { id: 10, name: "Unknown ETH Wallets",      layer: 4, color: "#4caf50", type: "destination",  addr: "40+ dispersal addresses — still ETH" },
+    { id: 11, name: "Frozen (Tether)",          layer: 4, color: "#455a64", type: "frozen",       addr: "181,000 USDT frozen by Tether" },
+  ];
+
+  // Link values approximate USD millions
+  const links = [
+    // Lazarus → Bybit cold wallet (attack flows)
+    { source: 0, target: 1, value: 1430 },
+    // Bybit cold wallet → 3 attacker-controlled wallets
+    { source: 1, target: 2, value: 800  },
+    { source: 1, target: 3, value: 400  },
+    { source: 1, target: 4, value: 230  },
+    // Attacker wallets → laundering infra
+    { source: 2, target: 5, value: 200  },
+    { source: 2, target: 6, value: 300  },
+    { source: 2, target: 7, value: 200  },
+    { source: 2, target: 8, value: 100  },
+    { source: 3, target: 5, value: 120  },
+    { source: 3, target: 6, value: 150  },
+    { source: 3, target: 7, value: 80   },
+    { source: 3, target: 8, value: 50   },
+    { source: 4, target: 6, value: 130  },
+    { source: 4, target: 7, value: 80   },
+    { source: 4, target: 8, value: 20   },
+    // Laundering → destination
+    { source: 5, target: 10, value: 320 },
+    { source: 6, target: 9,  value: 580 },
+    { source: 7, target: 9,  value: 280 },
+    { source: 7, target: 10, value: 80  },
+    { source: 8, target: 10, value: 170 },
+    // Frozen
+    { source: 5, target: 11, value: 0.2 },
+  ];
+
+  const sankey = d3.sankey()
+    .nodeId(d => d.id)
+    .nodeWidth(22)
+    .nodePadding(18)
+    .extent([[margin.left, margin.top], [W - margin.right, H - margin.bottom]])
+    .nodeAlign(d3.sankeyLeft);
+
+  const { nodes: sNodes, links: sLinks } = sankey({ nodes: nodes.map(d => Object.assign({}, d)), links: links.map(d => Object.assign({}, d)) });
+
+  // Draw gradient links
+  sLinks.forEach((link, i) => {
+    const gradId = `link-grad-${i}`;
+    const grad = defs.append('linearGradient')
+      .attr('id', gradId)
+      .attr('gradientUnits', 'userSpaceOnUse')
+      .attr('x1', link.source.x1)
+      .attr('x2', link.target.x0);
+    grad.append('stop').attr('offset', '0%').attr('stop-color', link.source.color).attr('stop-opacity', 0.6);
+    grad.append('stop').attr('offset', '100%').attr('stop-color', link.target.color).attr('stop-opacity', 0.6);
+  });
+
+  // Links
+  const linkG = svg.append('g').attr('class', 'links');
+
+  linkG.selectAll('path')
+    .data(sLinks)
+    .join('path')
+    .attr('class', 'link')
+    .attr('d', d3.sankeyLinkHorizontal())
+    .attr('stroke', (d, i) => `url(#link-grad-${i})`)
+    .attr('stroke-width', d => Math.max(1, d.width))
+    .on('mousemove', (event, d) => {
+      showTooltip(event,
+        `${d.source.name} → ${d.target.name}`,
+        '',
+        `~$${d.value >= 1 ? d.value.toFixed(0) + 'M' : (d.value * 1000).toFixed(0) + 'K'}`
+      );
+    })
+    .on('mouseleave', hideTooltip);
+
+  // Nodes
+  const nodeG = svg.append('g').attr('class', 'nodes');
+
+  const nodeEnter = nodeG.selectAll('g')
+    .data(sNodes)
+    .join('g')
+    .attr('class', d => d.type === 'attacker' ? 'node node-attacker' : 'node')
+    .attr('transform', d => `translate(${d.x0},${d.y0})`);
+
+  nodeEnter.append('rect')
+    .attr('width',  d => d.x1 - d.x0)
+    .attr('height', d => Math.max(4, d.y1 - d.y0))
+    .attr('fill', d => d.color)
+    .attr('rx', 3)
+    .style('filter', d => d.type === 'attacker' ? 'url(#glow-red)' : 'none')
+    .on('mousemove', (event, d) => {
+      showTooltip(event, d.name, d.addr, `~$${Math.round(d.value)}M`);
+    })
+    .on('mouseleave', hideTooltip);
+
+  // Node labels
+  nodeEnter.append('text')
+    .attr('x', d => d.x0 < W / 2 ? (d.x1 - d.x0) + 8 : -8)
+    .attr('y', d => (d.y1 - d.y0) / 2)
+    .attr('dy', '0.35em')
+    .attr('text-anchor', d => d.x0 < W / 2 ? 'start' : 'end')
+    .style('font-size', '11px')
+    .style('font-weight', d => ['attacker', 'victim'].includes(d.type) ? '700' : '400')
+    .style('fill', d => {
+      if (d.type === 'attacker') return '#f44336';
+      if (d.type === 'victim')   return '#90a4ae';
+      if (d.type === 'frozen')   return '#546e7a';
+      if (['mixer','bridge'].includes(d.type)) return '#ff9800';
+      return '#81c784';
+    })
+    .text(d => d.name);
+
+  // Value labels on nodes
+  nodeEnter.append('text')
+    .attr('x', d => d.x0 < W / 2 ? (d.x1 - d.x0) + 8 : -8)
+    .attr('y', d => (d.y1 - d.y0) / 2 + 14)
+    .attr('dy', '0.35em')
+    .attr('text-anchor', d => d.x0 < W / 2 ? 'start' : 'end')
+    .style('font-size', '9px')
+    .style('fill', '#555')
+    .text(d => {
+      const v = Math.round(d.value);
+      if (v < 1) return '<$1M';
+      return `~$${v}M`;
+    });
+
+  // Layer labels at top
+  const layerLabels = [
+    { x: margin.left + 11, label: 'ORIGIN' },
+    { x: null, label: null }, // victim layer computed below
+    { x: null, label: null },
+    { x: null, label: null },
+    { x: null, label: null },
+  ];
+
+  // Compute x positions for each layer from nodes
+  const layerXMap = {};
+  sNodes.forEach(n => {
+    if (!(n.layer in layerXMap)) layerXMap[n.layer] = n.x0 + (n.x1 - n.x0) / 2;
+  });
+
+  const layerDefs = [
+    { layer: 0, label: 'ORIGIN' },
+    { layer: 1, label: 'VICTIM' },
+    { layer: 2, label: 'ATTACKER\nWALLETS' },
+    { layer: 3, label: 'LAUNDERING' },
+    { layer: 4, label: 'DESTINATION' },
+  ];
+
+  const labelG = svg.append('g');
+  layerDefs.forEach(({ layer, label }) => {
+    const x = layerXMap[layer];
+    if (x == null) return;
+    labelG.append('text')
+      .attr('x', x)
+      .attr('y', 12)
+      .attr('text-anchor', 'middle')
+      .style('font-size', '8px')
+      .style('letter-spacing', '2px')
+      .style('fill', '#444')
+      .text(label);
+  });
+
+})();
+
+// ─────────────────────────────────────────────────────────
+// TIMELINE
+// ─────────────────────────────────────────────────────────
+(function buildTimeline() {
+  const events = [
+    { date: "Feb 19",        short: "Dry Runs",        detail: "Test transactions 2 days before attack",              color: "#ff9800" },
+    { date: "Feb 21 ~00:00", short: "Recon Complete",   detail: "Frontend compromise in place. Waiting for signing.",  color: "#ff9800" },
+    { date: "Feb 21 ~14:13", short: "$1.5B DRAINED",   detail: "Single tx drains 401K ETH + stETH/cmETH/mETH",       color: "#f44336" },
+    { date: "Feb 21 ~14:30", short: "ZachXBT Alerts",  detail: "Suspicious outflows reported on Telegram",            color: "#ffc107" },
+    { date: "Feb 21 ~18:00", short: "Lazarus Confirmed","detail": "ZachXBT solves $50K Arkham bounty in ~4h",         color: "#ffc107" },
+    { date: "Feb 21 Evening","short": "Bybit Response", detail: "CEO livestream. Bridge loans. $140M recovery bounty", color: "#2196f3" },
+    { date: "Feb 22",        short: "Laundering Begins","detail": "eXch mixer, Chainflip ETH→BTC, 40+ wallets",       color: "#ff9800" },
+    { date: "Mar 2025",      short: "Ongoing",          detail: "Thorchain, Railgun. 181K USDT frozen by Tether.",    color: "#4caf50" },
+  ];
+
+  const cardW = 170;
+  const cardH = 80;
+  const gap   = 24;
+  const axisY = 120;
+  const totalW = events.length * (cardW + gap) + gap;
+
+  const svg = d3.select('#timeline-svg')
+    .attr('width',  totalW)
+    .attr('height', 220);
+
+  // Axis line
+  svg.append('line')
+    .attr('x1', gap)
+    .attr('x2', totalW - gap)
+    .attr('y1', axisY)
+    .attr('y2', axisY)
+    .attr('stroke', '#2a2a2a')
+    .attr('stroke-width', 2);
+
+  events.forEach((ev, i) => {
+    const cx = gap + i * (cardW + gap) + cardW / 2;
+
+    // Dot on axis
+    svg.append('circle')
+      .attr('cx', cx)
+      .attr('cy', axisY)
+      .attr('r', 5)
+      .attr('fill', ev.color)
+      .attr('stroke', ev.color)
+      .attr('stroke-width', 3)
+      .attr('stroke-opacity', 0.3);
+
+    // Connector line (alternating above/below)
+    const isAbove = i % 2 === 0;
+    const cardY = isAbove ? axisY - 16 - cardH : axisY + 16;
+    const lineY2 = isAbove ? cardY + cardH : cardY;
+
+    svg.append('line')
+      .attr('x1', cx).attr('x2', cx)
+      .attr('y1', axisY)
+      .attr('y2', lineY2)
+      .attr('stroke', ev.color)
+      .attr('stroke-width', 1)
+      .attr('stroke-dasharray', '3,3')
+      .attr('stroke-opacity', 0.5);
+
+    // Card background
+    svg.append('rect')
+      .attr('x', cx - cardW / 2)
+      .attr('y', cardY)
+      .attr('width', cardW)
+      .attr('height', cardH)
+      .attr('fill', '#141414')
+      .attr('stroke', ev.color)
+      .attr('stroke-width', 1)
+      .attr('stroke-opacity', 0.4)
+      .attr('rx', 3);
+
+    // Date label
+    svg.append('text')
+      .attr('x', cx)
+      .attr('y', cardY + 16)
+      .attr('text-anchor', 'middle')
+      .style('font-size', '9px')
+      .style('fill', '#555')
+      .style('letter-spacing', '1px')
+      .text(ev.date);
+
+    // Short title
+    svg.append('text')
+      .attr('x', cx)
+      .attr('y', cardY + 32)
+      .attr('text-anchor', 'middle')
+      .style('font-size', '11px')
+      .style('font-weight', '700')
+      .style('fill', ev.color)
+      .text(ev.short);
+
+    // Detail (word-wrap via tspan)
+    const detailWords = ev.detail.split(' ');
+    let line = '', lineNum = 0;
+    const lineHeight = 12;
+    const maxW = cardW - 12;
+    const tmpSvg = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    tmpSvg.style.fontSize = '9px';
+    document.body.appendChild(tmpSvg);
+
+    const tEl = svg.append('text')
+      .attr('x', cx)
+      .attr('y', cardY + 46)
+      .attr('text-anchor', 'middle')
+      .style('font-size', '9px')
+      .style('fill', '#666');
+
+    let currentLine = '';
+    detailWords.forEach((word, wi) => {
+      const testLine = currentLine ? currentLine + ' ' + word : word;
+      tmpSvg.textContent = testLine;
+      if (tmpSvg.getComputedTextLength && tmpSvg.getComputedTextLength() > maxW && currentLine) {
+        tEl.append('tspan').attr('x', cx).attr('dy', lineNum === 0 ? 0 : lineHeight).text(currentLine);
+        currentLine = word;
+        lineNum++;
+      } else {
+        currentLine = testLine;
+      }
+    });
+    if (currentLine) {
+      tEl.append('tspan').attr('x', cx).attr('dy', lineNum === 0 ? 0 : lineHeight).text(currentLine);
+    }
+    document.body.removeChild(tmpSvg);
+  });
+})();
+</script>
+</body>
+</html>

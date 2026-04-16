@@ -1,0 +1,109 @@
+{
+  "incident": {
+    "name": "Bybit Hack",
+    "date": "2025-02-21",
+    "total_usd": 1500000000,
+    "attribution": "Lazarus Group (DPRK / TraderTraitor)",
+    "status": "FUNDS PARTIALLY TRACED"
+  },
+  "wallets": {
+    "victim_cold_wallet": {
+      "address": "0x1Db92e2EeBC8E0c075a02BeA49a2935BcD2dFCF4",
+      "label": "Bybit ETH Cold Wallet",
+      "chain": "ethereum"
+    },
+    "attacker_primary": {
+      "address": "0x47666Fab8bd0Ac7003bce3f5C3585383F09486E2",
+      "label": "Lazarus Command Center",
+      "chain": "ethereum"
+    }
+  },
+  "stolen_assets": [
+    { "token": "ETH",   "amount": 401346, "usd_value": 1110000000 },
+    { "token": "stETH", "amount": 90375,  "usd_value": 250800000  },
+    { "token": "cmETH", "amount": 15000,  "usd_value": 44000000   },
+    { "token": "mETH",  "amount": 8000,   "usd_value": 23500000   }
+  ],
+  "key_transactions": [
+    {
+      "hash": "0xb61413c495fdad6114a7aa863a00b2e3c28945979a10885b12b30316ea9f072c",
+      "description": "Primary drain — 401,346.76 ETH swept from Bybit cold wallet",
+      "date": "2025-02-21",
+      "usd_value": 1110000000
+    },
+    {
+      "hash": "0xbf80907830e46317da2c1708a13a9f016e242f8a6db6e6b0706ea5f2328cb001",
+      "description": "5,000 ETH transferred to new laundering address (day after hack)",
+      "date": "2025-02-22",
+      "usd_value": 13850000
+    }
+  ],
+  "laundering_routes": [
+    { "service": "eXch",      "type": "centralized mixer",     "chain": "ethereum" },
+    { "service": "Chainflip", "type": "cross-chain bridge",    "chain": "ethereum→bitcoin" },
+    { "service": "Thorchain", "type": "decentralized exchange", "chain": "multi-chain" },
+    { "service": "Railgun",   "type": "privacy protocol",      "chain": "ethereum" }
+  ],
+  "timeline": [
+    {
+      "date": "2025-02-19",
+      "time": null,
+      "event": "Dry runs conducted",
+      "detail": "Lazarus Group executed test transactions 2 days before the attack (identified by Cyvers)"
+    },
+    {
+      "date": "2025-02-21",
+      "time": "~14:13 UTC",
+      "event": "$1.5B drained",
+      "detail": "Single transaction drained 401,346 ETH from Bybit cold wallet. Multisig signers approved malicious contract upgrade."
+    },
+    {
+      "date": "2025-02-21",
+      "time": "~14:30 UTC",
+      "event": "ZachXBT alerts",
+      "detail": "ZachXBT reports suspicious outflows on Telegram. SlowMist and Peckshield confirm within minutes."
+    },
+    {
+      "date": "2025-02-21",
+      "time": "~18:00 UTC",
+      "event": "Lazarus confirmed",
+      "detail": "ZachXBT solves Arkham Intel bounty in ~4 hours, attributing hack to Lazarus Group (DPRK) via test transaction analysis."
+    },
+    {
+      "date": "2025-02-21",
+      "time": "evening",
+      "event": "Bybit response",
+      "detail": "CEO Ben Zhou confirms hack live. Announces solvency, bridge loan (80% committed). Launches $140M recovery bounty."
+    },
+    {
+      "date": "2025-02-22",
+      "time": null,
+      "event": "Laundering begins",
+      "detail": "Funds split across 40+ wallets. 5,000 ETH transferred to new address. Laundering via eXch mixer and Chainflip bridge to Bitcoin."
+    },
+    {
+      "date": "2025-03",
+      "time": null,
+      "event": "Ongoing laundering",
+      "detail": "Lazarus Group continues routing funds through Thorchain, Railgun, and additional mixing services. Tether freezes 181,000 USDT."
+    }
+  ],
+  "attack_technique": {
+    "vector": "Safe{Wallet} multisig UI compromise (blind signing)",
+    "steps": [
+      "Months of reconnaissance — fake LinkedIn/Telegram recruiter personas target Bybit engineers",
+      "Malicious Chrome extension deployed to modify Safe{Wallet} frontend in real time",
+      "Signers see legitimate-looking UI (correct address + Safe URL) but sign malicious payload",
+      "Malicious payload upgrades wallet implementation to contract containing hidden sweepERC20() function",
+      "Once all signers approve, Lazarus immediately executes drain — Bybit has no time to react"
+    ],
+    "same_playbook_used_on": ["WazirX", "Radiant Capital", "DMM Bitcoin"]
+  },
+  "sources": [
+    { "name": "Rekt News — Bybit Rekt",        "url": "https://rekt.news/bybit-rekt/" },
+    { "name": "ZachXBT Telegram Investigation", "url": "https://t.me/investigations/211" },
+    { "name": "Elliptic — Lazarus Group Report","url": "https://www.elliptic.co/blog/lazarus-group-bybit-hack" },
+    { "name": "Metasleuth — Attacker Wallet",   "url": "https://metasleuth.io/result/eth/0x47666Fab8bd0Ac7003bce3f5C3585383F09486E2" },
+    { "name": "Arkham Intel — Lazarus Entity",  "url": "https://intel.arkm.com/explorer/entity/7fb57cc1-fd8e-449f-bd4b-025a5a461e53" }
+  ]
+}
